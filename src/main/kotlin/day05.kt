@@ -4,8 +4,8 @@ fun main() {
 
     println(day05(Reader.getResource("/day05.txt")).also { println(it) } == 3)
     println(day05(Reader.getResource("/day05-full.txt")))
-    println(day05p2(Reader.getResource("/day05.txt")).also { println(it) } == 14)
-    println(day05p2(Reader.getResource("/day05-full.txt")))
+    println(day05p2(Reader.getResource("/day05.txt")).also { println(it) } == 14L)
+    println(day05p2(Reader.getResource("/day05-full.txt")).also { println(it) } > 332782149251747)
 }
 
 fun day05(data: String): Int {
@@ -16,33 +16,32 @@ fun day05(data: String): Int {
 
 }
 
-fun day05p2(data: String): Int {
+fun day05p2(data: String): Long {
     val split = data.split("\n\n")
     val ranges = split.first().lines().map { val r = it.split("-")
         r.first().toLong()..r.last().toLong()}.sortedBy { it.first }
 
-
-    val (mutable,last) = ranges.fold(mutableListOf<LongRange>() to LongRange.EMPTY ) { (acc, current), next ->
-        //does next overlap
-        if(current.overlaps(next)){
-            acc to (current.first ..next.last)
+    val acc = mutableListOf<LongRange>()
+    val last = ranges.fold( LongRange.EMPTY ) { current, next ->
+        if(current.endCollieds(next)){
+            current.first ..maxOf(current.last,next.last)
         } else {
             acc.add(current)
-      acc to next
+            next
         }
     }
 
-    mutable.add(last)
+    acc.add(last)
 
-    mutable.forEach { println(it) }
-    return mutable.sumOf { it.count() }
+    acc.forEach { println(it) }
+    return acc.sumOf { it.countLong() }
 
+}
+
+fun LongRange.countLong() : Long {
+    return this.last - this.first + 1
 }
 
 fun LongRange.endCollieds(other: LongRange): Boolean {
-    return this.last <= other.first
-}
-
-fun LongRange.overlaps(other: LongRange): Boolean {
-    return this.first <= other.last && other.first <= this.last
+    return this.last + 1 >= other.first
 }
