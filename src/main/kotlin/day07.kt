@@ -3,7 +3,7 @@ package com.postnord.mtc.receiptlist
 fun main() {
     println(day07(Reader.getResource("/day07.txt")).also { println(it) } == 21)
     println(day07(Reader.getResource("/day07-full.txt")).also { println(it) } < 1699)
-    println(day07p2(Reader.getResource("/day07.txt")).also { println(it) } == 40)
+    println(day07p2(Reader.getResource("/day07.txt")).also { println(it) } == 40L)
     println(day07p2(Reader.getResource("/day07-full.txt")))
 }
 fun day07(string: String): Int {
@@ -38,27 +38,59 @@ fun day07(string: String): Int {
     return counter
 }
 
-fun day07p2(string: String): Int {
-    val rows = string.lines()
-    return recurse(rows.first().replace("S","|"), rows.drop(1)) + 1
+//fun day07p2(string: String): Int {
+//    val rows = string.lines()
+//    return recurse(rows.first().replace("S","|"), rows) + 1
+//}
+
+fun day07p2(string: String): Long {
+    val lines = string.lines()
+//    if (lines.isEmpty()) return 0L
+
+    val width = lines.first().length
+    val startCol = lines.first().indexOf('S')
+    require(startCol >= 0) { "No start 'S' found in first row" }
+
+    var counts = LongArray(width)
+    counts[startCol] = 1L
+
+    for (r in 1 until lines.size) {
+        val row = lines[r]
+        val next = LongArray(width)
+
+        for (c in 0 until width) {
+            val ways = counts[c]
+            if (ways == 0L) continue
+
+            when (row[c]) {
+                '^' -> {
+                    if (c - 1 >= 0) next[c - 1] += ways
+                    if (c + 1 < width) next[c + 1] += ways
+                }
+                else -> next[c] += ways
+            }
+        }
+
+        counts = next
+    }
+
+    return counts.sum()
 }
 
 fun recurse(current: String, rows: List<String>) : Int{
     val newLines = rows.drop(1)
     if( newLines.isEmpty()) return 0
+    var nextLine = newLines.first()
     for( index in rows.first().indices) {
         val char = current[index]
-        val nextLine = newLines.first()
         if (char == '|') {
-           return when (nextLine[index]) {
-            '^' -> {
-                (recurse(nextLine.replaceRange(index - 1, index + 1, "|^"), newLines) +
-                        recurse(nextLine.replaceRange(index, index + 1, "^|"), newLines) + 1)
-            }
-           '|' -> recurse(nextLine.replaceRange(index, index + 1, "|"), newLines)
-           else -> recurse(nextLine.replaceRange(index, index + 1, "|") , newLines)
-        }
+            if (nextLine[index] == '^') {
+                val leftBranch = nextLine.replaceRange(index - 1, index + 1, "|^")
+                val rightBranch = nextLine.replaceRange(index, index + 1, "^|")
+                return recurse(leftBranch, newLines) + recurse(rightBranch , newLines) + 1 //todo cannot return here we are just looping and never counting every column
+           }
+           nextLine = nextLine.replaceRange(index, index + 1, "|")
         }
     }
-    return recurse("",rows.drop(1))
+    return recurse(nextLine,newLines)
 }
