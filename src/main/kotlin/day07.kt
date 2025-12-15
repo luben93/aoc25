@@ -1,10 +1,41 @@
 package com.postnord.mtc.receiptlist
 
-fun main() {
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNot
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.fold
+import kotlinx.coroutines.flow.forEach
+import kotlinx.coroutines.flow.map
+import kotlin.time.measureTime
+import kotlin.time.measureTimedValue
+
+suspend fun main() {
     println(day07(Reader.getResource("/day07.txt")).also { println(it) } == 21)
     println(day07(Reader.getResource("/day07-full.txt")).also { println(it) } < 1699)
-    println(day07p2(Reader.getResource("/day07.txt")).also { println(it) } == 40L)
-    println(day07p2(Reader.getResource("/day07-full.txt")))
+    println(day07p2old(Reader.getResource("/day07.txt")).also { println(it) } == 40L)
+    val lines = Reader.getResource("/day07-full.txt")
+
+        day07p2(lines)
+        day07p2(lines)
+        day07p2(lines)
+        day07p2(lines)
+    val (fold,timeFold) = measureTimedValue {
+        day07p2(lines)
+    }
+
+        day07p2old(lines)
+        day07p2old(lines)
+        day07p2old(lines)
+        day07p2old(lines)
+    val (forloop, timeFor) = measureTimedValue {
+        day07p2old(lines)
+    }
+    println("Folded: $fold in $timeFold")
+    println("ForLoop: $forloop in $timeFor")
+
 }
 fun day07(string: String): Int {
     var counter = 0
@@ -38,38 +69,69 @@ fun day07(string: String): Int {
     return counter
 }
 
-//fun day07p2(string: String): Int {
-//    val rows = string.lines()
-//    return recurse(rows.first().replace("S","|"), rows) + 1
-//}
 
-fun day07p2(string: String): Long {
-    val lines = string.lines()
-    val width = lines.first().length
-    val startCol = lines.first().indexOf('S')
+suspend fun day07p2(string: String): Long {
+    val lines = string.lineSequence()//.asFlow()
+    val first = lines.first()
+    val empty = LongArray(first.length)
+    return lines
+        .drop(1) //replace first with initial memoized array
+        .asFlow()
+        .fold(LongArray(first.length).apply { this[first.indexOf('S')] = 1L }) { counts, row ->
+            row.foldIndexed(empty.copyOf()) { index, acc, char ->
+                when {
+                    counts[index] == 0L -> {} // no incoming particle
+                    char == '^' -> { // split into 2 directions
+                        acc[index + 1] += counts[index]
+                        acc[index - 1] += counts[index]
+                    }
+                    else -> acc[index] += counts[index] // go straight down
+                }
+                acc
+            }
+        }.sum()
+}
+
+suspend fun day07p2new(string: String): Long {
+    // Keep it "functional" via Flow.fold, but avoid per-row allocations.
+    val lines = string.lineSequence().asFlow()
+    val first = lines.first()
+
+    val width = first.length
+    val startCol = first.indexOf('S')
     require(startCol >= 0) { "No start 'S' found in first row" }
 
-//    val initial = LongArray(width).apply { this[startCol] = 1L }
-//    initial[startCol] = 1L
+    val init = LongArray(width).also { it[startCol] = 1L } to LongArray(width)
 
-    val result = lines.drop(1).runningFold(LongArray(width).apply { this[startCol] = 1L }) { counts, row ->
-        val next = LongArray(width)
-        row.forEachIndexed { index, ch ->
-            val ways = counts[index]
-            if (ways == 0L) return@forEachIndexed
-            when (ch) {
-                '^' -> {
-                    next[index + 1] += ways
-                    next[index - 1] += ways
+    val end = lines
+        .drop(1)
+        .fold(init) { (cur,next), row ->
+            // Reset next in-place (no copyOf per row)
+            next.fill(0L)
+
+
+
+            for (index in 0 until width) {
+                val ways = cur[index]
+                when  {
+                    ways == 0L -> continue
+                    row[index] == '^' -> {
+                        next[index - 1] += ways
+                        next[index + 1] += ways
+                    }
+                    else -> {
+                        next[index] += ways
+                    }
                 }
-                else -> next[index] += ways
             }
-        }
-        next
-    }
 
-    return result.last().sum()
+            // Swap arrays for the next iteration
+            next to cur
+        }
+
+    return end.first.sum()
 }
+
 
 fun day07p2old(string: String): Long {
     val lines = string.lines()
@@ -103,22 +165,4 @@ fun day07p2old(string: String): Long {
     }
 
     return counts.sum()
-}
-
-fun recurse(current: String, rows: List<String>) : Int{
-    val newLines = rows.drop(1)
-    if( newLines.isEmpty()) return 0
-    var nextLine = newLines.first()
-    for( index in rows.first().indices) {
-        val char = current[index]
-        if (char == '|') {
-            if (nextLine[index] == '^') {
-                val leftBranch = nextLine.replaceRange(index - 1, index + 1, "|^")
-                val rightBranch = nextLine.replaceRange(index, index + 1, "^|")
-                return recurse(leftBranch, newLines) + recurse(rightBranch , newLines) + 1 //todo cannot return here we are just looping and never counting every column
-           }
-           nextLine = nextLine.replaceRange(index, index + 1, "|")
-        }
-    }
-    return recurse(nextLine,newLines)
 }
