@@ -45,6 +45,34 @@ fun day07(string: String): Int {
 
 fun day07p2(string: String): Long {
     val lines = string.lines()
+    val width = lines.first().length
+    val startCol = lines.first().indexOf('S')
+    require(startCol >= 0) { "No start 'S' found in first row" }
+
+//    val initial = LongArray(width).apply { this[startCol] = 1L }
+//    initial[startCol] = 1L
+
+    val result = lines.drop(1).runningFold(LongArray(width).apply { this[startCol] = 1L }) { counts, row ->
+        val next = LongArray(width)
+        row.forEachIndexed { index, ch ->
+            val ways = counts[index]
+            if (ways == 0L) return@forEachIndexed
+            when (ch) {
+                '^' -> {
+                    next[index + 1] += ways
+                    next[index - 1] += ways
+                }
+                else -> next[index] += ways
+            }
+        }
+        next
+    }
+
+    return result.last().sum()
+}
+
+fun day07p2old(string: String): Long {
+    val lines = string.lines()
 //    if (lines.isEmpty()) return 0L
 
     val width = lines.first().length
